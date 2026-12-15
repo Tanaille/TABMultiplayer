@@ -305,6 +305,10 @@ public sealed class Config
 	/// (--no-map-tidy).</summary>
 	public bool MapTidy = true;
 
+	/// <summary>0.20.2: with colonies on, announcements and the army counters are about this player's own colony
+	/// (--no-own-hud).</summary>
+	public bool OwnHud = true;
+
 	/// <summary>0.13.10, Steam build: the physics DLL's integrity check is shown the real TheyAreBillions.exe instead of the launcher (<see cref="SteamPhysicsPath"/>; --no-steam-physics-path).</summary>
 	public bool SteamPhysicsPath = true;
 
@@ -472,6 +476,7 @@ public sealed class Config
 		if (k == "colonyclockfix") { ColonyClockFix = v != "0"; return; }
 		if (k == "ccsupplyfix") { CCSupplyFix = v != "0"; return; }
 		if (k == "maptidy") { MapTidy = v != "0"; return; }
+		if (k == "ownhud") { OwnHud = v != "0"; return; }
 		if (k == "steamphysicspath") { SteamPhysicsPath = v != "0"; return; }
 		if (k == "crossplay") { CrossPlay = v != "0"; return; }
 		if (k == "bot") { Bot = v == "1"; return; }
@@ -1174,6 +1179,7 @@ public sealed class Config
 		A("colonyclockfix", ColonyClockFix ? 1 : 0);
 		A("ccsupplyfix", CCSupplyFix ? 1 : 0);
 		A("maptidy", MapTidy ? 1 : 0);
+		A("ownhud", OwnHud ? 1 : 0);
 		A("steamphysicspath", SteamPhysicsPath ? 1 : 0);
 		A("crossplay", CrossPlay ? 1 : 0);
 		A("bot", Bot ? 1 : 0);

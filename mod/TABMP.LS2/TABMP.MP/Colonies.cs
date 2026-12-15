@@ -107,6 +107,7 @@ public static class Colonies
 		// game's own getter inlined (the energy sweep read this PC's command center for every colony: desyncs)
 		ColonyParams.InstallEarly(h);
 		ColonyPower.InstallEarly(h);
+		ColonyHud.InstallEarly(h);
 		// mc40: colonists wander between their own colony's buildings
 		try
 		{

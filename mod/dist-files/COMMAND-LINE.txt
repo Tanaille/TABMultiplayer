@@ -214,6 +214,8 @@ RECORDING NAMES
                               start of a session once a colony has picked up supplies.
   --no-map-tidy               Test (A/B): a new map keeps the trees the game put on and right next to supply wrecks,
                               crates and oil pools (before 0.20.2; a crate could be under a tree).
+  --no-own-hud                Test (A/B), multi-colony: announcements (building finished, unit trained, research done,
+                              under attack, infected) and the army counters cover both colonies, as before 0.20.2.
   --no-restore-generators     Test (A/B): the host doesn't put back a save's lost horde generators (N, S, E, W) when it
                               loads it (before 0.20.0). A save that lost them has no hordes ("Scanning Events
                               Generator: Generator not found").

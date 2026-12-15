@@ -427,6 +427,9 @@ internal static class Program
 			case "--no-map-tidy":
 				config.MapTidy = false;
 				break;
+			case "--no-own-hud":
+				config.OwnHud = false;
+				break;
 			case "--no-steam-physics-path":
 				config.SteamPhysicsPath = false;
 				break;
