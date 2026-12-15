@@ -2744,6 +2744,8 @@ public sealed partial class Session
 				{
 					ZombieScale.AfterGenerate(obj4, p, usedSeed, Cfg);
 				}
+				// 0.20.2: no trees on or right next to the supply wrecks, crates and oil pools
+				MapTidy.AfterGenerate(obj4, Cfg);
 				// 0.19.0: the zombie population report (map-report-*.txt beside the log; read-only).
 				MapReport.Write(obj4, p, usedSeed);
 				if (Cfg.QuitAfterMap)

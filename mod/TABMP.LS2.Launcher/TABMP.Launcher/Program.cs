@@ -424,6 +424,9 @@ internal static class Program
 			case "--no-cc-supply-fix":
 				config.CCSupplyFix = false;
 				break;
+			case "--no-map-tidy":
+				config.MapTidy = false;
+				break;
 			case "--no-steam-physics-path":
 				config.SteamPhysicsPath = false;
 				break;
