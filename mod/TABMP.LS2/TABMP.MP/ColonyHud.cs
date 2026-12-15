@@ -6,6 +6,7 @@ using System.Reflection.Emit;
 using DXVision;
 using HarmonyLib;
 using TABMP.Game;
+using TABMP.Sim;
 
 namespace TABMP.MP;
 
@@ -19,6 +20,12 @@ namespace TABMP.MP;
 /// <item>The army counters at the right of the screen (Class54.method_37: living player units by type) count only this
 /// player's units, not both colonies'.</item>
 /// </list>
+/// <item>A unit becoming a veteran and units deserting (a colony out of gold) are announced only to that colony's player;
+/// and the desertion (ZXLevelState.method_89, run for each colony by its command center) now takes only that colony's
+/// units, and adds only its units' resource production (it counted every player's).</item>
+/// <item>Determinism: everything that is now shown on one PC only runs in visual scope with colonies on (the game's
+/// message queue, the minimap marker, Class55's announcement methods; the sound manager already does), so nothing
+/// shown or not shown touches the shared ids, randoms or deferred work.</item>
 /// Games with one colony are unchanged (--no-own-hud for A/B).
 /// </summary>
 public static class ColonyHud
@@ -71,6 +78,61 @@ public static class ColonyHud
 				Log.Error("Colony HUD: patching " + item + " failed", e);
 			}
 		}
+		// Visual scope (with colonies on) for the announcement methods and the HUD's message queue and minimap marker.
+		foreach (string item2 in new string[6] { "Class55::method_2", "Class55::method_7", "Class55::method_8", "Class54::method_67", "Class54::method_70", "Class55::method_6" })
+		{
+			try
+			{
+				MethodInfo methodInfo3 = G.M(item2);
+				if (methodInfo3 != null)
+				{
+					bool hud = item2.StartsWith("Class54");
+					h.Patch(methodInfo3, new HarmonyMethod(typeof(ColonyHud), hud ? "Hud_Prefix" : "Scope_Prefix"), null, null, new HarmonyMethod(typeof(ColonyHud), "Scope_Finalizer"));
+				}
+			}
+			catch (Exception e3)
+			{
+				Log.Error("Colony HUD: visual scope for " + item2 + " failed", e3);
+			}
+		}
+		// Veterans and desertions: their message and sound only for the colony's player.
+		int quiet = 0;
+		foreach (string item3 in new string[2] { "ZX.Entities.Human::method_41", "ZX.ZXLevelState::method_89" })
+		{
+			try
+			{
+				MethodInfo methodInfo4 = G.M(item3);
+				if (methodInfo4 != null)
+				{
+					bool vet = item3.Contains("Human");
+					h.Patch(methodInfo4, new HarmonyMethod(typeof(ColonyHud), vet ? "Veteran_Prefix" : "Desert_Prefix"), null, vet ? null : new HarmonyMethod(typeof(ColonyHud), "Desert_Transpiler"), new HarmonyMethod(typeof(ColonyHud), "Quiet_Finalizer"));
+					quiet++;
+				}
+			}
+			catch (Exception e4)
+			{
+				Log.Error("Colony HUD: patching " + item3 + " failed", e4);
+			}
+		}
+		Type sounds = G.T("Class51");
+		int soundsPatched = 0;
+		foreach (string item4 in new string[2] { "method_14", "method_22" })
+		{
+			try
+			{
+				MethodInfo methodInfo5 = (sounds == null) ? null : AccessTools.Method(sounds, item4);
+				if (methodInfo5 != null)
+				{
+					h.Patch(methodInfo5, new HarmonyMethod(typeof(ColonyHud), "Sound_Prefix"));
+					soundsPatched++;
+				}
+			}
+			catch (Exception e5)
+			{
+				Log.Error("Colony HUD: patching the sound " + item4 + " failed", e5);
+			}
+		}
+		Log.Info($"Colony HUD: veteran and desertion notices for their colony's player only ({quiet} of 2 methods, {soundsPatched} of 2 sound methods); desertion picks only the colony's own units ({_desertSites} unit lists)");
 		bool counters = false;
 		try
 		{
@@ -109,6 +171,118 @@ public static class ColonyHud
 	}
 
 	private static int _countSites;
+
+	private static int _desertSites;
+
+	/// <summary>On this thread: a veteran or desertion notice about another player's colony is being made.</summary>
+	[ThreadStatic]
+	private static bool _quiet;
+
+	private static void Scope_Prefix(out bool __state)
+	{
+		__state = Active;
+		if (__state)
+		{
+			SimContext.EnterVisual();
+		}
+	}
+
+	/// <summary>The HUD's message queue and minimap marker: skipped for another colony's notice; else in visual scope.</summary>
+	private static bool Hud_Prefix(out bool __state)
+	{
+		__state = false;
+		if (!Active)
+		{
+			return true;
+		}
+		if (_quiet)
+		{
+			return false;
+		}
+		__state = true;
+		SimContext.EnterVisual();
+		return true;
+	}
+
+	private static Exception Scope_Finalizer(Exception __exception, bool __state)
+	{
+		if (__state)
+		{
+			SimContext.ExitVisual();
+		}
+		return __exception;
+	}
+
+	private static bool Sound_Prefix()
+	{
+		return !_quiet;
+	}
+
+	private static void Veteran_Prefix(object __instance, out bool __state)
+	{
+		__state = _quiet;
+		if (Active && __instance is DXEntity e)
+		{
+			int num = Ownership.Of(e);
+			if (num >= 0 && num != Me)
+			{
+				_quiet = true;
+			}
+		}
+	}
+
+	private static void Desert_Prefix(out bool __state)
+	{
+		__state = _quiet;
+		if (Active)
+		{
+			int num = Math.Max(0, Ownership.Acting);
+			if (num != Me)
+			{
+				_quiet = true;
+			}
+		}
+	}
+
+	private static Exception Quiet_Finalizer(Exception __exception, bool __state)
+	{
+		_quiet = __state;
+		return __exception;
+	}
+
+	/// <summary>ZXLevelState.method_89: its EntitiesOfType&lt;Human&gt;() / &lt;Unit&gt;() lists give the acting colony's own.</summary>
+	private static IEnumerable<CodeInstruction> Desert_Transpiler(IEnumerable<CodeInstruction> instructions)
+	{
+		MethodInfo own = AccessTools.Method(typeof(ColonyHud), "OwnedOfType");
+		foreach (CodeInstruction instruction in instructions)
+		{
+			if ((instruction.opcode == OpCodes.Callvirt || instruction.opcode == OpCodes.Call) && instruction.operand is MethodInfo methodInfo && methodInfo.Name == "EntitiesOfType" && methodInfo.IsGenericMethod && methodInfo.GetParameters().Length == 0 && !methodInfo.IsStatic)
+			{
+				_desertSites++;
+				yield return new CodeInstruction(OpCodes.Call, own.MakeGenericMethod(methodInfo.GetGenericArguments())).WithLabels(instruction.labels).WithBlocks(instruction.blocks);
+			}
+			else
+			{
+				yield return instruction;
+			}
+		}
+	}
+
+	/// <summary>With colonies on: the acting colony's entities of a type (unowned ones count for player 0).</summary>
+	public static IEnumerable<T> OwnedOfType<T>(DXGame game) where T : DXEntity
+	{
+		IEnumerable<T> enumerable = game.EntitiesOfType<T>();
+		if (!Active)
+		{
+			return enumerable;
+		}
+		int p = Math.Max(0, Ownership.Acting);
+		return enumerable.Where(delegate(T e)
+		{
+			int num = Ownership.Of(e);
+			return num == p || (num < 0 && p == 0);
+		});
+	}
 
 	private static IEnumerable<CodeInstruction> Counters_Transpiler(IEnumerable<CodeInstruction> instructions)
 	{
