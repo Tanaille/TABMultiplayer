@@ -203,6 +203,9 @@ RECORDING NAMES
                               made as before 0.20.1, at the first AI update of a game. A game that has just started
                               then loads a save without it and one that has already played a game with it, so the
                               units' AI goes on differently on the two (a desync at the start, until a resync).
+  --no-energy-preview         Test (A/B): in co-op, a Tesla tower or power plant on the build cursor doesn't show the
+                              area it would power (0.20.0 and 0.20.1). The preview is never put into the real energy
+                              grid either way (it changed the placing PC's game only: a desync).
   --no-restore-generators     Test (A/B): the host doesn't put back a save's lost horde generators (N, S, E, W) when it
                               loads it (before 0.20.0). A save that lost them has no hordes ("Scanning Events
                               Generator: Generator not found").

@@ -289,6 +289,10 @@ public sealed class Config
 	/// every PC numbers the nodes alike whatever it played before (--no-behaviour-table).</summary>
 	public bool BehaviourTable = true;
 
+	/// <summary>0.20.2 (issue #6): in co-op, the area a Tesla tower or power plant on the build cursor would power is
+	/// shown from a copy of the energy grid that only the display reads (--no-energy-preview).</summary>
+	public bool EnergyPreview = true;
+
 	/// <summary>0.13.10, Steam build: the physics DLL's integrity check is shown the real TheyAreBillions.exe instead of the launcher (<see cref="SteamPhysicsPath"/>; --no-steam-physics-path).</summary>
 	public bool SteamPhysicsPath = true;
 
@@ -452,6 +456,7 @@ public sealed class Config
 		if (k == "restoregenerators") { RestoreGenerators = v != "0"; return; }
 		if (k == "cropfix") { CropFix = v != "0"; return; }
 		if (k == "behaviourtable") { BehaviourTable = v != "0"; return; }
+		if (k == "energypreview") { EnergyPreview = v != "0"; return; }
 		if (k == "steamphysicspath") { SteamPhysicsPath = v != "0"; return; }
 		if (k == "crossplay") { CrossPlay = v != "0"; return; }
 		if (k == "bot") { Bot = v == "1"; return; }
@@ -1150,6 +1155,7 @@ public sealed class Config
 		A("restoregenerators", RestoreGenerators ? 1 : 0);
 		A("cropfix", CropFix ? 1 : 0);
 		A("behaviourtable", BehaviourTable ? 1 : 0);
+		A("energypreview", EnergyPreview ? 1 : 0);
 		A("steamphysicspath", SteamPhysicsPath ? 1 : 0);
 		A("crossplay", CrossPlay ? 1 : 0);
 		A("bot", Bot ? 1 : 0);

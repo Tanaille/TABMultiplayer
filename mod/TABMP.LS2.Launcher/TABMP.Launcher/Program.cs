@@ -415,6 +415,9 @@ internal static class Program
 			case "--no-behaviour-table":
 				config.BehaviourTable = false;
 				break;
+			case "--no-energy-preview":
+				config.EnergyPreview = false;
+				break;
 			case "--no-steam-physics-path":
 				config.SteamPhysicsPath = false;
 				break;
