@@ -521,7 +521,11 @@ public static class Colonies
 		try
 		{
 			MethodInfo m47 = G.M("ZX.Entities.Building::method_47");
-			PropertyInfo energy = G.T("ZX.Entities.Building")?.GetProperty("TotalEnergySupply");
+			Type bt = G.T("ZX.Entities.Building");
+			PropertyInfo energy = bt?.GetProperty("TotalEnergySupply");
+			PropertyInfo food = bt?.GetProperty("TotalFoodSupply");
+			PropertyInfo workers = bt?.GetProperty("TotalWorkersSupply");
+			Func<DXEntity, string> show = (DXEntity e) => $"energy {energy?.GetValue(e)}, food {food?.GetValue(e)}, workers {workers?.GetValue(e)}";
 			if (m47 == null)
 			{
 				Log.Warn("Colonies: Building.method_47 not found - command centers' supply left as loaded");
@@ -534,7 +538,7 @@ public static class Colonies
 				select e).ToList())
 			{
 				int p = Math.Max(0, Ownership.Of(item));
-				object before = energy?.GetValue(item);
+				string before = show(item);
 				int saved = Ownership.Enter(p);
 				try
 				{
@@ -544,7 +548,8 @@ public static class Colonies
 				{
 					Ownership.Restore(saved);
 				}
-				list.Add($"player {p} energy {before} -> {energy?.GetValue(item)}");
+				string after = show(item);
+				list.Add($"player {p}: " + ((before == after) ? (after + " (unchanged)") : (before + " -> " + after)));
 			}
 			Log.Info($"Colonies: {list.Count} command centers' supply worked out with their owner's colony ({string.Join("; ", list)})");
 		}
