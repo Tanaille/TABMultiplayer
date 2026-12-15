@@ -418,6 +418,12 @@ internal static class Program
 			case "--no-energy-preview":
 				config.EnergyPreview = false;
 				break;
+			case "--no-colony-clock-fix":
+				config.ColonyClockFix = false;
+				break;
+			case "--no-cc-supply-fix":
+				config.CCSupplyFix = false;
+				break;
 			case "--no-steam-physics-path":
 				config.SteamPhysicsPath = false;
 				break;

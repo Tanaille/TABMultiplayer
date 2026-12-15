@@ -110,6 +110,47 @@ public static class Checksum
 
 	private static PropertyInfo[] _resourceProps;
 
+	private static HashSet<string> _clockFields;
+
+	/// <summary>
+	/// 0.20.2 (issue #4): the level state's fields that hold real-clock or platform bookkeeping (the backing fields of its
+	/// properties named ...Paused..., ...Steam..., ...Time..., ...Seconds...): TotalTimePausedSeconds grows on the PC
+	/// where the pause button was pressed, by its wall-clock length. The globals leave them out; so must the other
+	/// players' colony states (<see cref="TABMP.MP.Colonies.ExtraHash"/>).
+	/// </summary>
+	public static HashSet<string> ClockFields(Type levelState)
+	{
+		HashSet<string> set = _clockFields;
+		if (set != null)
+		{
+			return set;
+		}
+		set = new HashSet<string>();
+		string[] skip = new string[4] { "Paused", "Steam", "Time", "Seconds" };
+		foreach (PropertyInfo item in from p in levelState.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+			where skip.Any((string k) => p.Name.Contains(k))
+			select p)
+		{
+			try
+			{
+				byte[] array = item.GetGetMethod(nonPublic: true)?.GetMethodBody()?.GetILAsByteArray();
+				if (array != null && array.Length >= 7 && array[0] == 2 && array[1] == 123)
+				{
+					FieldInfo fieldInfo = item.GetGetMethod(nonPublic: true).Module.ResolveField(BitConverter.ToInt32(array, 2));
+					if (fieldInfo != null)
+					{
+						set.Add(fieldInfo.Name);
+					}
+				}
+			}
+			catch
+			{
+			}
+		}
+		_clockFields = set;
+		return set;
+	}
+
 	private static FieldInfo[] _privateFields;
 
 	/// <summary>How many of the globals go into the hash: the next id and the public numbers.</summary>

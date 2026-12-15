@@ -293,6 +293,14 @@ public sealed class Config
 	/// shown from a copy of the energy grid that only the display reads (--no-energy-preview).</summary>
 	public bool EnergyPreview = true;
 
+	/// <summary>0.20.2 (issue #4): the real-clock fields (TotalTimePausedSeconds) are left out of the other players' colony
+	/// checksum (--no-colony-clock-fix).</summary>
+	public bool ColonyClockFix = true;
+
+	/// <summary>0.20.2 (issue #4): at a session's start the command centers' supply is worked out with their owner's colony
+	/// (--no-cc-supply-fix).</summary>
+	public bool CCSupplyFix = true;
+
 	/// <summary>0.13.10, Steam build: the physics DLL's integrity check is shown the real TheyAreBillions.exe instead of the launcher (<see cref="SteamPhysicsPath"/>; --no-steam-physics-path).</summary>
 	public bool SteamPhysicsPath = true;
 
@@ -457,6 +465,8 @@ public sealed class Config
 		if (k == "cropfix") { CropFix = v != "0"; return; }
 		if (k == "behaviourtable") { BehaviourTable = v != "0"; return; }
 		if (k == "energypreview") { EnergyPreview = v != "0"; return; }
+		if (k == "colonyclockfix") { ColonyClockFix = v != "0"; return; }
+		if (k == "ccsupplyfix") { CCSupplyFix = v != "0"; return; }
 		if (k == "steamphysicspath") { SteamPhysicsPath = v != "0"; return; }
 		if (k == "crossplay") { CrossPlay = v != "0"; return; }
 		if (k == "bot") { Bot = v == "1"; return; }
@@ -1156,6 +1166,8 @@ public sealed class Config
 		A("cropfix", CropFix ? 1 : 0);
 		A("behaviourtable", BehaviourTable ? 1 : 0);
 		A("energypreview", EnergyPreview ? 1 : 0);
+		A("colonyclockfix", ColonyClockFix ? 1 : 0);
+		A("ccsupplyfix", CCSupplyFix ? 1 : 0);
 		A("steamphysicspath", SteamPhysicsPath ? 1 : 0);
 		A("crossplay", CrossPlay ? 1 : 0);
 		A("bot", Bot ? 1 : 0);

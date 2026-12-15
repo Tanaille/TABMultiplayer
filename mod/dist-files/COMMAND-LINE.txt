@@ -206,6 +206,12 @@ RECORDING NAMES
   --no-energy-preview         Test (A/B): in co-op, a Tesla tower or power plant on the build cursor doesn't show the
                               area it would power (0.20.0 and 0.20.1). The preview is never put into the real energy
                               grid either way (it changed the placing PC's game only: a desync).
+  --no-colony-clock-fix       Test (A/B), multi-colony: the other players' colonies are checksummed with their pause
+                              time (before 0.20.2). The pause button adds the pause's real length to the colony of the
+                              player who pressed it, on their PC only - a desync after almost every pause.
+  --no-cc-supply-fix          Test (A/B), multi-colony: the command centers' supply (energy, food, workers) is left as the
+                              level load worked it out, with this PC's colony's bonuses (before 0.20.2) - a desync at the
+                              start of a session once a colony has picked up supplies.
   --no-restore-generators     Test (A/B): the host doesn't put back a save's lost horde generators (N, S, E, W) when it
                               loads it (before 0.20.0). A save that lost them has no hordes ("Scanning Events
                               Generator: Generator not found").

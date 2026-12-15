@@ -492,6 +492,7 @@ public static class Colonies
 			Log.Info("Colonies: entities nobody owns (zombies, giants, mutants) face the nearest command center's colony; infected head for: " + string.Join(", ", Enumerable.Range(0, num).Select((int p) => $"player {p} {G.F("ZX.ZXLevelState::point_0")?.GetValue(array[p])}")));
 			ColonyParams.Begin(array);
 			ColonyPower.Begin(num);
+			RecomputeCCSupply(g);
 			PointHudAtMyColony();
 			Log.Info($"Colonies on: {num} colony states" + text + "; " + string.Join("; ", Enumerable.Range(0, num).Select((int p) => $"player {p}: " + Describe(array[p]))));
 		}
@@ -500,6 +501,56 @@ public static class Colonies
 			Log.Error("Colonies: making the per-player colony states failed - one shared colony", e);
 			On = false;
 			_states = new object[0];
+		}
+	}
+
+	/// <summary>
+	/// 0.20.2 (issue #4): a command center's supply (Building.method_47: food, energy and workers, with its colony's
+	/// CommandCenterExtra... bonuses from picked-up supplies) was last worked out while the level loaded, outside the
+	/// simulation, with this PC's player's colony - so the other player's command center had their bonus on their PC
+	/// and player 0's on the other (a desync at tick 0 after every reload, e.g. energy 70 vs 30). It's worked out again
+	/// here, on both PCs alike, with each command center's owner's colony (--no-cc-supply-fix).
+	/// </summary>
+	private static void RecomputeCCSupply(DXGame g)
+	{
+		if (Config.Current != null && !Config.Current.CCSupplyFix)
+		{
+			Log.Info("Colonies: command centers' supply left as loaded (--no-cc-supply-fix)");
+			return;
+		}
+		try
+		{
+			MethodInfo m47 = G.M("ZX.Entities.Building::method_47");
+			PropertyInfo energy = G.T("ZX.Entities.Building")?.GetProperty("TotalEnergySupply");
+			if (m47 == null)
+			{
+				Log.Warn("Colonies: Building.method_47 not found - command centers' supply left as loaded");
+				return;
+			}
+			List<string> list = new List<string>();
+			foreach (DXEntity item in (from e in Engine.Entities(g)
+				where e != null && !e.Disposed && e.GetType().Name == "CommandCenter"
+				orderby e.ID
+				select e).ToList())
+			{
+				int p = Math.Max(0, Ownership.Of(item));
+				object before = energy?.GetValue(item);
+				int saved = Ownership.Enter(p);
+				try
+				{
+					m47.Invoke(item, null);
+				}
+				finally
+				{
+					Ownership.Restore(saved);
+				}
+				list.Add($"player {p} energy {before} -> {energy?.GetValue(item)}");
+			}
+			Log.Info($"Colonies: {list.Count} command centers' supply worked out with their owner's colony ({string.Join("; ", list)})");
+		}
+		catch (Exception e)
+		{
+			Log.Warn("Colonies: working out the command centers' supply: " + (e.InnerException ?? e).Message);
 		}
 	}
 
@@ -903,6 +954,8 @@ public static class Colonies
 		}
 	}
 
+	private static bool _clockLogged;
+
 	/// <summary>The players' colony numbers for the checksum (player 0's are in the checksum's globals already).</summary>
 	public static ulong ExtraHash()
 	{
@@ -925,11 +978,19 @@ public static class Colonies
 				}
 			}
 		}
+		// 0.20.2 (issue #4): the real-clock fields (TotalTimePausedSeconds: the pause button adds the pause's wall-clock
+		// length to this PC's player's colony) are left out, as the checksum's globals leave them out of player 0's
+		HashSet<string> clock = (Config.Current == null || Config.Current.ColonyClockFix) ? TABMP.Sim.Checksum.ClockFields(_lsType) : null;
+		if (clock != null && !_clockLogged)
+		{
+			_clockLogged = true;
+			Log.Info("Colonies: real-clock fields left out of the other colonies' checksum: " + string.Join(", ", _perPlayer.Where((FieldInfo f) => clock.Contains(f.Name)).Select(DName)));
+		}
 		for (int i = 1; i < states.Length; i++)
 		{
 			foreach (FieldInfo item in _perPlayer)
 			{
-				if (item.FieldType.IsValueType)
+				if (item.FieldType.IsValueType && (clock == null || !clock.Contains(item.Name)))
 				{
 					num = (num ^ (ulong)ValueBits(item.GetValue(states[i]))) * 1099511628211L;
 				}
