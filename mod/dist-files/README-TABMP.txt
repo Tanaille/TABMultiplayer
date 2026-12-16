@@ -9,6 +9,12 @@ The mod contains none of the game's code or files: it uses the game installed on
 Start "They Are Billions Unofficial Multiplayer Mod.exe". Source code and bug reports:
 https://github.com/Tanaille/TABMultiplayer
 
+TABMP 0.20.2: multi-colony games no longer desync when the second player pauses, or after a reload once a colony
+has picked up supply crates. Each player now sees only their own colony's announcements (buildings finished, units
+trained, attacks, veterans, desertions) and army counters, and desertion takes only the broke colony's own units.
+Tesla towers and power plants show the area they'd power again before you place them. New maps have no trees on or
+right next to supply wrecks, crates and oil pools. The launcher can leave the LAN address out of invite links.
+
 TABMP 0.20.1: fixes for co-op desyncs (GitHub issue #2). Buildings placed on a farm's field (e.g. hunting lodges) no
 longer desync the game, or cause a resync loop after loading a save. A player whose game had already played a game
 before joining no longer desyncs at the start. Games with 3 or more players now write a desync report too.

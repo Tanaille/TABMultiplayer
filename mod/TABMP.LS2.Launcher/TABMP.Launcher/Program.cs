@@ -415,6 +415,21 @@ internal static class Program
 			case "--no-behaviour-table":
 				config.BehaviourTable = false;
 				break;
+			case "--no-energy-preview":
+				config.EnergyPreview = false;
+				break;
+			case "--no-colony-clock-fix":
+				config.ColonyClockFix = false;
+				break;
+			case "--no-cc-supply-fix":
+				config.CCSupplyFix = false;
+				break;
+			case "--no-map-tidy":
+				config.MapTidy = false;
+				break;
+			case "--no-own-hud":
+				config.OwnHud = false;
+				break;
 			case "--no-steam-physics-path":
 				config.SteamPhysicsPath = false;
 				break;

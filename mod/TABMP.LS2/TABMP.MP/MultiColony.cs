@@ -182,10 +182,20 @@ public static class MultiColony
 			// mc6: even starts (--even-starts): the same guarantees around every colony (EvenStart).
 			if (cfg.EvenStarts)
 			{
+				// 0.20.2 (issue #2): the forest, stone and iron blobs keep off the map's pickups, wrecks, ruins and oil
+				// pools and the cell around them (they used to grow over them: a crate under a tree)
+				_keepFree = MapTidy.AroundExtras(extras, 1);
 				Random random = new Random(seed * 13 + 5);
-				for (int i = 0; i < 2; i++)
+				try
 				{
-					EvenStart(i + 1, spots[i], terrain, objects, centre, half, random);
+					for (int i = 0; i < 2; i++)
+					{
+						EvenStart(i + 1, spots[i], terrain, objects, centre, half, random);
+					}
+				}
+				finally
+				{
+					_keepFree = null;
 				}
 			}
 			// mc13: the doom villages away from the colonies (before the zombies, which avoid their buildings).
@@ -948,7 +958,7 @@ public static class MultiColony
 		Point point = new Point(start.X + (int)Math.Round(cos * (2.0 + random.NextDouble() * 2.0)), start.Y + (int)Math.Round(sin * (2.0 + random.NextDouble() * 2.0)));
 		Func<Point, bool> ok = delegate(Point q)
 		{
-			if (q.X < 1 || q.Y < 1 || q.X >= length - 1 || q.Y >= length - 1 || Dist(q, c) < (double)keepOut || Math.Abs(q.X - centre.X) + Math.Abs(q.Y - centre.Y) > half - EdgeMargin || hashSet.Contains(q))
+			if (q.X < 1 || q.Y < 1 || q.X >= length - 1 || q.Y >= length - 1 || Dist(q, c) < (double)keepOut || Math.Abs(q.X - centre.X) + Math.Abs(q.Y - centre.Y) > half - EdgeMargin || hashSet.Contains(q) || (_keepFree != null && _keepFree.Contains(q)))
 			{
 				return false;
 			}
@@ -1013,7 +1023,7 @@ public static class MultiColony
 		{
 			for (int y = b.Y - num2; y <= b.Y + num2; y++)
 			{
-				if (x < 1 || y < 1 || x >= length - 1 || y >= length - 1 || Dist(new Point(x, y), b) > r || Dist(new Point(x, y), c) < (double)keepOut || Math.Abs(x - centre.X) + Math.Abs(y - centre.Y) > half - EdgeMargin)
+				if (x < 1 || y < 1 || x >= length - 1 || y >= length - 1 || Dist(new Point(x, y), b) > r || Dist(new Point(x, y), c) < (double)keepOut || Math.Abs(x - centre.X) + Math.Abs(y - centre.Y) > half - EdgeMargin || (_keepFree != null && _keepFree.Contains(new Point(x, y))))
 				{
 					continue;
 				}
@@ -1030,6 +1040,9 @@ public static class MultiColony
 		}
 		return num;
 	}
+
+	/// <summary>0.20.2: cells the even-start blobs leave alone (the map's extras and the cell around them).</summary>
+	private static HashSet<Point> _keepFree;
 
 	/// <summary>Within the playable diamond, at least this many cells from its edge (the game's border zone is ~14).</summary>
 	private const int EdgeMargin = 18;

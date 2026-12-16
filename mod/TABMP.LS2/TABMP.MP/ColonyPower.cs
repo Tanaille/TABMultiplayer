@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -112,6 +113,7 @@ public static class ColonyPower
 				}
 			}
 			h.Patch(G.M("Class52::method_4"), new HarmonyMethod(typeof(ColonyPower), "Area_Prefix"), null, null, new HarmonyMethod(typeof(ColonyPower), "Restore_Finalizer"));
+			InstallPreview(h);
 			_sweep = G.M("ZX.Components.CEnergyTransferer::method_4");
 			h.Patch(_sweep, new HarmonyMethod(typeof(ColonyPower), "Sweep_Prefix"), null, new HarmonyMethod(typeof(ColonyPower), "Sweep_Transpiler"));
 			Log.Info($"Colony power: {num} energy grid methods patched ({_sites} reads){((num2 > 0) ? $", {num2} failed" : "")}; one power grid per colony when colonies are on");
@@ -179,6 +181,10 @@ public static class ColonyPower
 
 	public static uint[,] Pick(uint[,] game)
 	{
+		if (_pvScope && _pvGrid != null)
+		{
+			return _pvGrid;
+		}
 		if (!_on || !Colonies.On)
 		{
 			return game;
@@ -194,6 +200,10 @@ public static class ColonyPower
 
 	public static PathFinderFast PickPath(PathFinderFast game)
 	{
+		if (_pvScope && _pvPath != null)
+		{
+			return _pvPath;
+		}
 		if (!_on || !Colonies.On)
 		{
 			return game;
@@ -252,19 +262,46 @@ public static class ColonyPower
 	/// true, outside the simulation) is left out: it went into the real grid on the placing PC only, so that PC's
 	/// simulation saw power and building range the other PC didn't (desyncs, a placement refused on one PC only).
 	/// </summary>
-	private static bool Area_Prefix(object __0, bool __4, out Saved __state)
+	private static bool Area_Prefix(object __0, Point __1, int __2, int __3, bool __4, out Saved __state)
 	{
 		__state = new Saved
 		{
 			Gp = _gp,
 			Set = _gpSet
 		};
+		if (_pvScope)
+		{
+			// issue #6: the preview applied to the display-only copy (BuildPreview)
+			return true;
+		}
+		// The removal of a preview that was left out: left out too, even if the co-op game has ended meanwhile (it was
+		// never added to the grid).
+		if (__4 && __2 < 0 && _pvOpen && ReferenceEquals(__0, _pvEntity) && __1 == _pvCell)
+		{
+			_pvOpen = false;
+			_pvActive = false;
+			LayerChanged();
+			return false;
+		}
 		if (__4 && Session.LockstepRunning && !SimContext.InSim)
 		{
 			if (_previewsSkipped++ == 0)
 			{
-				Log.Info("Colony power: the build-mode energy preview is left out of the energy grid in co-op (it changed this PC's simulation only)");
+				Log.Info("Colony power: the build-mode energy preview is left out of the energy grid in co-op (it changed this PC's simulation only)" + (PreviewWanted ? "; it is shown from a copy of the grid that only the display reads" : " (--no-energy-preview: not shown)"));
 			}
+			if (__2 > 0)
+			{
+				_pvEntity = __0;
+				_pvCell = __1;
+				_pvRadius = __3;
+				_pvOpen = true;
+				_pvActive = PreviewWanted;
+			}
+			else
+			{
+				_pvActive = false;
+			}
+			LayerChanged();
 			return false;
 		}
 		if (_on)
@@ -275,6 +312,160 @@ public static class ColonyPower
 	}
 
 	private static int _previewsSkipped;
+
+	// ---- issue #6: the build-mode energy preview, shown from a display-only copy of the grid -------------------------
+	//
+	// mc33 left the cursor's preview out of the real grid (it changed the placing PC's simulation), and with it the
+	// area a Tesla tower or power plant would cover went from the screen. The game draws the energy overlay (and the
+	// minimap's) from a picture OMiniMap.method_5 makes from the grid. While a preview is on the cursor, that method
+	// reads a copy of this player's grid with the preview added by the game's own code (Class52.method_4 on the copy,
+	// with a path finder over the copy for its "connected" pruning). The simulation, the placement check and the
+	// other PC never see it.
+
+	private static object _pvEntity;
+
+	private static Point _pvCell;
+
+	private static int _pvRadius;
+
+	private static bool _pvActive;
+
+	/// <summary>A preview was left out of the grid and its removal hasn't come yet.</summary>
+	private static bool _pvOpen;
+
+	[ThreadStatic]
+	private static bool _pvScope;
+
+	private static uint[,] _pvGrid;
+
+	private static PathFinderFast _pvPath;
+
+	private static MethodInfo _area;
+
+	private static PropertyInfo _layerUpdated;
+
+	private static int _pvShown;
+
+	private static bool PreviewWanted => Config.Current == null || Config.Current.EnergyPreview;
+
+	/// <summary>Patched at install: the minimap's energy picture (also the world's energy overlay mask).</summary>
+	private static void InstallPreview(Harmony h)
+	{
+		try
+		{
+			_area = G.M("Class52::method_4");
+			_layerUpdated = AccessTools.Property(G.T("Class52"), "LayerEnergyUpdated");
+			MethodInfo picture = G.M("ZX.GUI.OMiniMap::method_5");
+			if (_area == null || _layerUpdated == null || picture == null)
+			{
+				Log.Warn("Colony power: the energy picture wasn't found - no build-mode energy preview in co-op");
+				return;
+			}
+			h.Patch(picture, new HarmonyMethod(typeof(ColonyPower), "Picture_Prefix"), null, null, new HarmonyMethod(typeof(ColonyPower), "Picture_Finalizer"));
+		}
+		catch (Exception e)
+		{
+			Log.Error("Colony power: patching the energy picture failed - no build-mode energy preview in co-op", e);
+		}
+	}
+
+	/// <summary>Asks the game to draw its energy picture again (the next frame).</summary>
+	private static void LayerChanged()
+	{
+		try
+		{
+			object inst = _inst?.GetValue(null);
+			if (inst != null)
+			{
+				_layerUpdated?.SetValue(inst, true);
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	/// <summary>OMiniMap.method_5: with a preview on the cursor, the picture is drawn from the copy with the preview.</summary>
+	private static void Picture_Prefix()
+	{
+		if (!_pvActive || !Session.LockstepRunning || SimContext.InSim || !PreviewWanted)
+		{
+			return;
+		}
+		try
+		{
+			if (BuildPreview())
+			{
+				_pvScope = true;
+				if (_pvShown++ == 0)
+				{
+					Log.Info("Colony power: build-mode energy preview shown (from a copy of the grid)");
+				}
+			}
+		}
+		catch (Exception e)
+		{
+			_pvScope = false;
+			_pvActive = false;
+			Log.Error("Colony power: the build-mode energy preview failed - left out", e);
+		}
+	}
+
+	private static Exception Picture_Finalizer(Exception __exception)
+	{
+		_pvScope = false;
+		return __exception;
+	}
+
+	/// <summary>Copies this player's grid and adds the preview's area to the copy, as the game does to its grid.</summary>
+	private static bool BuildPreview()
+	{
+		object inst = _inst.GetValue(null);
+		if (inst == null || _pvEntity == null)
+		{
+			return false;
+		}
+		_pvScope = false;
+		uint[,] real = Pick((uint[,])_gridField.GetValue(inst));
+		PathFinderFast realPath = PickPath((PathFinderFast)_pathField.GetValue(inst));
+		if (real == null || realPath == null)
+		{
+			return false;
+		}
+		if (_pvGrid == null || _pvGrid.GetLength(0) != real.GetLength(0) || _pvGrid.GetLength(1) != real.GetLength(1))
+		{
+			_pvGrid = new uint[real.GetLength(0), real.GetLength(1)];
+			_pvPath = new PathFinderFast(_pvGrid)
+			{
+				Formula = realPath.Formula,
+				Diagonals = realPath.Diagonals,
+				TieBreaker = realPath.TieBreaker,
+				HeavyDiagonals = realPath.HeavyDiagonals,
+				PunishChangeDirection = realPath.PunishChangeDirection,
+				SearchLimit = realPath.SearchLimit,
+				ModeAvailableCellsAreZero = realPath.ModeAvailableCellsAreZero
+			};
+		}
+		Array.Copy(real, _pvGrid, real.Length);
+		_pvScope = true;
+		try
+		{
+			_area.Invoke(inst, new object[5] { _pvEntity, _pvCell, 1, _pvRadius, true });
+		}
+		finally
+		{
+			_pvScope = false;
+			// the game's method_4 asks for a new picture; this one is it
+			_layerUpdated.SetValue(inst, false);
+		}
+		return true;
+	}
+
+	/// <summary>The preview is forgotten when a session starts or ends.</summary>
+	private static void PreviewReset()
+	{
+		_pvActive = false;
+	}
 
 	/// <summary>Building.method_50: is it powered - the building's owner's grid.</summary>
 	private static void Building_Prefix(object __instance, out Saved __state)
@@ -391,6 +582,7 @@ public static class ColonyPower
 
 	public static void Reset()
 	{
+		PreviewReset();
 		_on = false;
 		_grids = new uint[0][,];
 		_paths = new PathFinderFast[0];
