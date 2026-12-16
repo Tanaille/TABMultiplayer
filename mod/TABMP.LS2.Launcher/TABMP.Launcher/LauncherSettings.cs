@@ -57,6 +57,9 @@ internal sealed class LauncherSettings
 
 	public bool PingSound = true;
 
+	/// <summary>0.20.2: invite links carry only the internet address (this PC's LAN address left out).</summary>
+	public bool InviteNoLan;
+
 	public bool ShowInfo = true;
 
 	public bool ShowGhosts = true;
@@ -240,6 +243,9 @@ internal sealed class LauncherSettings
 				case "pingsound":
 					launcherSettings.PingSound = B();
 					break;
+				case "invitenolan":
+					launcherSettings.InviteNoLan = B();
+					break;
 				case "pingseconds":
 					launcherSettings.PingSeconds = Math.Max(1, Math.Min(30, I(5)));
 					break;
@@ -377,6 +383,7 @@ internal sealed class LauncherSettings
 			"showpings=" + b(ShowPings),
 			"showinfo=" + b(ShowInfo),
 			"pingsound=" + b(PingSound),
+			"invitenolan=" + b(InviteNoLan),
 			"pingseconds=" + PingSeconds,
 			"coopdiagnostics=" + b(CoopDiagnostics),
 			"endtestkeys=" + b(EndTestKeys),

@@ -938,10 +938,13 @@ internal sealed class MainForm : Form
 		{
 			invite.Addresses.Add(_publicIp);
 		}
-		invite.Addresses.AddRange(LanAddresses().Take(2));
+		if (!_s.InviteNoLan)
+		{
+			invite.Addresses.AddRange(LanAddresses().Take(2));
+		}
 		if (invite.Addresses.Count == 0)
 		{
-			MessageBox.Show(this, "No address to put in the invite (no network?).", "TABMP");
+			MessageBox.Show(this, _s.InviteNoLan ? "No internet address to put in the invite yet (it's still being found, or there's no internet connection). Untick \"Leave out my LAN address\" to invite players on your own network." : "No address to put in the invite (no network?).", "TABMP");
 			return;
 		}
 		try
@@ -1614,13 +1617,21 @@ internal sealed class MainForm : Form
 		});
 		hp.Controls.Add(Theme.L("Your address", 16, 166, Theme.Small, Theme.Sub, 200));
 		// 0.14.9: the invite button sits under the addresses (where the resync checkbox was), not in the card's header.
-		Button inviteBtn = Theme.Btn("Copy invite link", 16, 262, 330, 32);
+		Button inviteBtn = Theme.Btn("Copy invite link", 16, 262, 150, 32);
 		Theme.Tip.SetToolTip(inviteBtn, "Copies an invite link with your addresses, the port and the game password. Your friend pastes it into the launcher's host address box (or clicks it) and everything is filled in. Whoever has the link can join.");
 		inviteBtn.Click += delegate
 		{
 			CopyInvite(inviteBtn);
 		};
 		hp.Controls.Add(inviteBtn);
+		// 0.20.2 (a player's request): the invite link without this PC's LAN address.
+		DarkCheck inviteNoLan = Theme.Check("Leave out my LAN address", _s.InviteNoLan, 176, 268, 172);
+		inviteNoLan.CheckedChanged += delegate
+		{
+			_s.InviteNoLan = inviteNoLan.Checked;
+		};
+		Theme.Tip.SetToolTip(inviteNoLan, "The invite link then carries only your internet address, not your local (LAN) address. Players on your own network then need the LAN address typed in by hand.");
+		hp.Controls.Add(inviteNoLan);
 		hp.Controls.Add(Theme.L("Internet:", 16, 190, Theme.Body, Theme.Sub));
 		_addrPublic = Theme.L("finding out...", 90, 190, Theme.Bold, Theme.Text, 196);
 		Button copyPub = Theme.Btn("Copy", 290, 185, 56, 27);
