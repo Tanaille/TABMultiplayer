@@ -944,7 +944,7 @@ internal sealed class MainForm : Form
 		}
 		if (invite.Addresses.Count == 0)
 		{
-			MessageBox.Show(this, _s.InviteNoLan ? "No internet address to put in the invite yet (it's still being found, or there's no internet connection). Untick \"Leave out my LAN address\" to invite players on your own network." : "No address to put in the invite (no network?).", "TABMP");
+			MessageBox.Show(this, _s.InviteNoLan ? "No internet address to put in the invite yet (it's still being found, or there's no internet connection). Untick \"Exclude LAN address\" to invite players on your own network." : "No address to put in the invite (no network?).", "TABMP");
 			return;
 		}
 		try
@@ -1617,7 +1617,7 @@ internal sealed class MainForm : Form
 		});
 		hp.Controls.Add(Theme.L("Your address", 16, 166, Theme.Small, Theme.Sub, 200));
 		// 0.14.9: the invite button sits under the addresses (where the resync checkbox was), not in the card's header.
-		Button inviteBtn = Theme.Btn("Copy invite link", 16, 262, 150, 32);
+		Button inviteBtn = Theme.Btn("Copy invite link", 16, 262, 170, 32);
 		Theme.Tip.SetToolTip(inviteBtn, "Copies an invite link with your addresses, the port and the game password. Your friend pastes it into the launcher's host address box (or clicks it) and everything is filled in. Whoever has the link can join.");
 		inviteBtn.Click += delegate
 		{
@@ -1625,7 +1625,7 @@ internal sealed class MainForm : Form
 		};
 		hp.Controls.Add(inviteBtn);
 		// 0.20.2 (a player's request): the invite link without this PC's LAN address.
-		DarkCheck inviteNoLan = Theme.Check("Leave out my LAN address", _s.InviteNoLan, 176, 268, 172);
+		DarkCheck inviteNoLan = Theme.Check("Exclude LAN address", _s.InviteNoLan, 194, 269, 160);
 		inviteNoLan.CheckedChanged += delegate
 		{
 			_s.InviteNoLan = inviteNoLan.Checked;
