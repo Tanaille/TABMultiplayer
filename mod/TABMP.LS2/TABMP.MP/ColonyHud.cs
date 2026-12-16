@@ -105,7 +105,16 @@ public static class ColonyHud
 				if (methodInfo4 != null)
 				{
 					bool vet = item3.Contains("Human");
-					h.Patch(methodInfo4, new HarmonyMethod(typeof(ColonyHud), vet ? "Veteran_Prefix" : "Desert_Prefix"), null, vet ? null : new HarmonyMethod(typeof(ColonyHud), "Desert_Transpiler"), new HarmonyMethod(typeof(ColonyHud), "Quiet_Finalizer"));
+					// Human.method_41 has an exception filter (a finalizer can't be added): a postfix restores the flag
+					// there (the method catches its own exceptions)
+					if (vet)
+					{
+						h.Patch(methodInfo4, new HarmonyMethod(typeof(ColonyHud), "Veteran_Prefix"), new HarmonyMethod(typeof(ColonyHud), "Quiet_Postfix"));
+					}
+					else
+					{
+						h.Patch(methodInfo4, new HarmonyMethod(typeof(ColonyHud), "Desert_Prefix"), null, new HarmonyMethod(typeof(ColonyHud), "Desert_Transpiler"), new HarmonyMethod(typeof(ColonyHud), "Quiet_Finalizer"));
+					}
 					quiet++;
 				}
 			}
@@ -114,13 +123,12 @@ public static class ColonyHud
 				Log.Error("Colony HUD: patching " + item3 + " failed", e4);
 			}
 		}
-		Type sounds = G.T("Class51");
 		int soundsPatched = 0;
 		foreach (string item4 in new string[2] { "method_14", "method_22" })
 		{
 			try
 			{
-				MethodInfo methodInfo5 = (sounds == null) ? null : AccessTools.Method(sounds, item4);
+				MethodInfo methodInfo5 = G.M("Class51::" + item4);
 				if (methodInfo5 != null)
 				{
 					h.Patch(methodInfo5, new HarmonyMethod(typeof(ColonyHud), "Sound_Prefix"));
@@ -131,6 +139,18 @@ public static class ColonyHud
 			{
 				Log.Error("Colony HUD: patching the sound " + item4 + " failed", e5);
 			}
+		}
+		try
+		{
+			MethodInfo methodInfo6 = G.M("Class51::method_26");
+			if (methodInfo6 != null)
+			{
+				h.Patch(methodInfo6, null, new HarmonyMethod(typeof(ColonyHud), "Alert_Postfix"));
+			}
+		}
+		catch (Exception e6)
+		{
+			Log.Error("Colony HUD: watching the alert sounds failed", e6);
 		}
 		Log.Info($"Colony HUD: veteran and desertion notices for their colony's player only ({quiet} of 2 methods, {soundsPatched} of 2 sound methods); desertion picks only the colony's own units ({_desertSites} unit lists)");
 		bool counters = false;
@@ -242,6 +262,23 @@ public static class ColonyHud
 				_quiet = true;
 			}
 		}
+	}
+
+	private static int _alertsLogged;
+
+	/// <summary>Diagnostic (the first 12 per run): the game's alert sound (Class51.method_26) - played (sound id) or not (0).</summary>
+	private static void Alert_Postfix(object __0, object __1, int __result)
+	{
+		if (_alertsLogged < 12 && Session.LockstepRunning)
+		{
+			_alertsLogged++;
+			Log.Info($"Alert sound: {__0} at {__1}: {((__result != 0) ? ("played (" + __result + ")") : "not played (on screen, too soon after the last one, muted or no sound)")}; quiet {_quiet}, visual {SimContext.InVisual}, thread {System.Threading.Thread.CurrentThread.ManagedThreadId}");
+		}
+	}
+
+	private static void Quiet_Postfix(bool __state)
+	{
+		_quiet = __state;
 	}
 
 	private static Exception Quiet_Finalizer(Exception __exception, bool __state)
